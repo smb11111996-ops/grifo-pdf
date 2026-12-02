@@ -1,0 +1,78 @@
+/* Versão para iPad: o mesmo layout do computador, com alvos maiores para dedo e caneta.
+   Tudo fica sob body.ipad, então a versão de computador não muda. */
+
+/* Em qualquer tela de toque, os botões respondem na hora (sem atraso de duplo toque). */
+button, .tool, .flat, .swatch, .thumb, .outline-item, .result, .comment { touch-action: manipulation; }
+/* Barras e botões não viram texto selecionável ao arrastar a caneta sobre eles. */
+#topbar, #ribbon, #rail, #statusbar, #tabs, #sidebar > header { -webkit-user-select: none; user-select: none; }
+
+body.ipad { font-size: 15px; }
+
+/* Barra superior: duas linhas (marca + abas + nome; depois botões rápidos + zoom). */
+body.ipad #topbar {
+  flex-wrap: wrap;
+  row-gap: 8px;
+  min-height: 0;
+  padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));
+  gap: 12px;
+}
+body.ipad .brand { order: 0; font-size: 17px; }
+body.ipad #tabs { order: 1; }
+body.ipad #docname { order: 2; font-size: 15px; }
+body.ipad #quick { order: 3; }
+body.ipad #viewtools { order: 4; }
+body.ipad #quick .flat, body.ipad #viewtools .flat { min-width: 46px; min-height: 46px; padding: 9px; border-radius: 12px; }
+body.ipad #quick svg.icon, body.ipad #viewtools svg.icon { width: 25px; height: 25px; }
+body.ipad #quick .flat[aria-pressed="true"], body.ipad #viewtools .flat[aria-pressed="true"] { background: var(--accent-soft); }
+body.ipad #tabs { gap: 4px; overflow-x: auto; scrollbar-width: none; }
+body.ipad #tabs button { min-height: 46px; padding: 0 18px; font-size: 16px; border-radius: 12px; white-space: nowrap; }
+
+/* Faixa de ferramentas: botões grandes, com nome embaixo do ícone. */
+body.ipad #ribbon { min-height: 104px; padding: 8px 12px; gap: 6px; padding-left: max(12px, env(safe-area-inset-left)); scrollbar-width: none; }
+body.ipad .tool { min-width: 84px; min-height: 84px; padding: 8px; font-size: 13.5px; border-radius: 14px; gap: 5px; }
+body.ipad .tool svg.icon { width: 30px; height: 30px; }
+body.ipad .tool[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+body.ipad .sep { margin: 12px 8px; }
+body.ipad .swatches { gap: 8px; }
+body.ipad .swatch { width: 36px; height: 36px; }
+
+/* Coluna de painéis à esquerda, com ícones grandes. */
+body.ipad #rail { padding: 10px 6px; gap: 6px; }
+body.ipad #rail .flat { width: 50px; height: 50px; padding: 0; justify-content: center; }
+body.ipad #rail svg.icon { width: 26px; height: 26px; }
+
+/* Painel lateral sobre a página (a página ocupa a tela toda enquanto o painel está fechado). */
+body.ipad #sidebar { position: absolute; left: 62px; top: 0; bottom: 0; z-index: 30; width: min(360px, 62vw); box-shadow: var(--shadow); }
+body.ipad #sidebar > header { padding: 12px 14px; font-size: 16px; }
+body.ipad #sidebar .body { padding: 12px; }
+body.ipad .comment { padding: 14px; font-size: 15px; }
+body.ipad .thumb canvas { width: 170px; }
+body.ipad .thumb span { font-size: 13px; }
+body.ipad .outline-item { padding: 10px 8px; font-size: 15px; }
+body.ipad .result { padding: 10px; font-size: 15px; }
+
+/* Área das páginas e rodapé. */
+body.ipad #viewer { padding: 20px; }
+body.ipad #statusbar { min-height: 56px; font-size: 16px; padding: 8px 18px; padding-bottom: max(8px, env(safe-area-inset-bottom)); gap: 20px; }
+body.ipad #page-input { width: 72px; min-height: 40px; font-size: 18px; text-align: center; }
+body.ipad #status { font-size: 14px; }
+body.ipad #zoom-label { font-size: 16px; }
+
+/* Menus, comentários e diálogos com alvos de 44 pt, como manda o iPadOS. */
+body.ipad #popup { max-width: min(400px, 92vw); padding: 12px; gap: 10px; border-radius: 14px; }
+body.ipad #popup textarea { width: min(360px, 80vw); min-height: 120px; font-size: 17px; }
+body.ipad #popup .quote, body.ipad #popup .thread { max-width: 360px; }
+body.ipad #popup button, body.ipad #popup input, body.ipad dialog button { min-height: 44px; padding: 8px 14px; font-size: 16px; }
+body.ipad dialog { max-width: min(94vw, 720px); border-radius: 16px; }
+body.ipad dialog form { min-width: min(520px, 90vw); }
+body.ipad dialog footer button { min-width: 110px; }
+body.ipad .organizer { width: min(92vw, 980px); }
+body.ipad .card-page canvas { max-width: 140px; }
+body.ipad #toast { font-size: 16px; bottom: 84px; }
+body.ipad .signature-pad { width: min(420px, 80vw); height: auto; }
+
+/* Retrato: a faixa de abas rola para o lado; o nome do arquivo some para dar espaço. */
+@media (orientation: portrait) {
+  body.ipad #docname { display: none; }
+  body.ipad #sidebar { width: min(360px, 80vw); }
+}
