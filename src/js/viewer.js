@@ -15,6 +15,7 @@ export class Viewer extends EventTarget {
   scale = 1; // 1 = 100 %
   rotation = 0; // giro só de visualização
   selected = null;
+  locked = false; // zoom travado: pinça com os dedos não altera o tamanho
   revealed = new Set();
   searchMarks = new Map(); // página -> [{ quad, current }]
   formValues = {};

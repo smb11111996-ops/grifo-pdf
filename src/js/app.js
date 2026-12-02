@@ -188,6 +188,7 @@ async function loadDocument(file) {
     { dirty: restored },
   );
   firstLoad = true;
+  if (IPAD) setZoomLock(true); // cada PDF abre com o zoom travado
   await showDocument();
   // No iPad o PDF abre em tela cheia; os painéis só abrem quando você pedir.
   if (!panels.current && !IPAD) panels.show('thumbs');
@@ -521,6 +522,14 @@ function toggleTwoUp() {
   viewer.relayout();
 }
 
+/** Cadeado do zoom (iPad): travado, a pinça e a palma não ampliam nem reduzem o PDF. */
+function setZoomLock(on) {
+  viewer.locked = on;
+  quick.zoomLock?.setAttribute('aria-pressed', String(on));
+  quick.zoomLock?.replaceChildren(icon(on ? 'lock' : 'unlock'));
+  quick.zoomLock?.setAttribute('title', on ? 'Zoom travado (toque para destravar)' : 'Zoom destravado (toque para travar)');
+}
+
 function toggleNight() {
   prefs.night = !prefs.night;
   prefs.save('night');
@@ -548,6 +557,10 @@ $('viewtools').replaceChildren(
   iconButton('twoUp', 'twoUp', 'Duas páginas lado a lado', toggleTwoUp),
   iconButton('night', 'moon', 'Modo noturno', toggleNight),
   iconButton('rotateView', 'rotateView', 'Girar a visualização', () => viewer.rotateView()),
+  // No iPad: cadeado do zoom. Começa travado a cada PDF aberto.
+  ...(IPAD
+    ? [iconButton('zoomLock', 'lock', 'Zoom travado', () => setZoomLock(!viewer.locked))]
+    : []),
 );
 quick.twoUp.setAttribute('aria-pressed', String(prefs.twoUp));
 quick.night.setAttribute('aria-pressed', String(prefs.night));
@@ -596,10 +609,18 @@ $('viewer').addEventListener(
   (event) => {
     if (!event.ctrlKey || !store.state) return;
     event.preventDefault();
+    if (viewer.locked) return;
     viewer.setScale(viewer.scale * Math.exp(-event.deltaY * 0.0015));
   },
   { passive: false },
 );
+
+// No iPad, o gesto de pinça do próprio Safari (fora do PDF) não amplia a tela do app.
+if (IPAD) {
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+    document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+  }
+}
 
 store.addEventListener('change', ({ detail }) => {
   if (detail.reload) queueReload();

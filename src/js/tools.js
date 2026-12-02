@@ -585,7 +585,7 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
   }
 
   function updatePinch() {
-    if (!pinch || touches.size < 2) return;
+    if (!pinch || touches.size < 2 || viewer.locked) return;
     const [a, b] = [...touches.values()];
     viewer.setScale(pinch.scale * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.dist));
   }
@@ -630,7 +630,7 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
       touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (touches.size >= 2) {
         dropGesture();
-        startPinch();
+        if (!viewer.locked) startPinch(); // com o zoom travado, dois dedos (ou a palma) não mudam o tamanho
         return;
       }
       // Palma apoiada enquanto a caneta escreve: ignora.
