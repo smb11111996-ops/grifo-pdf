@@ -1,7 +1,7 @@
 // Modo offline: guarda o app e as bibliotecas no aparelho na primeira vez que são usados.
 // O build de publicação troca __VERSAO__ por um identificador novo a cada geração,
 // assim um novo deploy substitui o cache antigo.
-const CACHE = 'grifo-ipad-mx6cmer8';
+const CACHE = 'grifo-ipad-mx6e3cvt';
 
 self.addEventListener('install', () => self.skipWaiting());
 

@@ -189,7 +189,8 @@ async function loadDocument(file) {
   );
   firstLoad = true;
   await showDocument();
-  if (!panels.current) panels.show('thumbs');
+  // No iPad o PDF abre em tela cheia; os painéis só abrem quando você pedir.
+  if (!panels.current && !IPAD) panels.show('thumbs');
   if (file.path) platform.opened(file.path);
   setStatus(`${parsed.pageCount} página(s)`);
   if (restored) toast('Alterações recuperadas. Salve para mantê-las.');
@@ -387,6 +388,14 @@ const TABS = {
     action('Refazer', 'redo', redo, 'Ctrl+Y'),
     sep(),
     action('Localizar', 'search', () => panels.show('search'), 'Ctrl+F'),
+    // No iPad não há barra lateral à esquerda: os painéis ficam nesta faixa.
+    ...(IPAD
+      ? [
+          action('Miniaturas', 'thumbs', () => panels.show('thumbs')),
+          action('Sumário', 'outline', () => panels.show('outline')),
+          action('Anotações', 'comments', () => panels.show('comments')),
+        ]
+      : []),
     action('Nova janela', 'plus', () => platform.newWindow()),
     action('Tela cheia', 'fullscreen', () => platform.fullscreen()),
   ],
@@ -542,6 +551,8 @@ $('viewtools').replaceChildren(
 );
 quick.twoUp.setAttribute('aria-pressed', String(prefs.twoUp));
 quick.night.setAttribute('aria-pressed', String(prefs.night));
+// No iPad, as opções de visualização ficam na barra inferior e deixam o topo livre para o PDF.
+if (IPAD) $('statusbar').append($('viewtools'));
 
 for (const name of Object.keys(TABS)) {
   const button = el('button', { role: 'tab', onclick: () => showTab(name) }, name);
