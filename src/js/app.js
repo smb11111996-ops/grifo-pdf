@@ -24,10 +24,13 @@ const fail = (error) => {
   console.error(error);
   toast(error?.message || String(error), { error: true });
 };
+// Chama a ação na hora do toque: o Safari do iPad só abre o seletor de arquivo dentro do gesto do usuário.
 const guard = (fn) => (...args) => {
-  Promise.resolve()
-    .then(() => fn(...args))
-    .catch(fail);
+  try {
+    Promise.resolve(fn(...args)).catch(fail);
+  } catch (error) {
+    fail(error);
+  }
 };
 const pageOp = (fn) => async () => {
   if (store.state) await fn();

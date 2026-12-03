@@ -63,6 +63,9 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
 
   // ---------------------------------------------------------- seleção de texto
 
+  /** Verdadeiro se o ponto da tela está sobre uma palavra (e não sobre o espaço em branco da página). */
+  const onTextAt = (clientX, clientY) => !!document.elementFromPoint(clientX, clientY)?.closest('.textLayer span');
+
   /** Posição do texto sob o ponto da tela (caneta, dedo ou mouse). */
   function caretAt(clientX, clientY) {
     let node = null;
@@ -625,6 +628,8 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
     glideToken += 1; // encostar na tela para o deslizamento, como nos leitores do iPad
     if (event.button !== 0 || !store.state) return;
     if (event.target.closest('.inline-editor, .fields > *, .links a')) return;
+    // Uma seleção que ficou de um toque anterior (ou do próprio iOS) não pode virar marcação deste toque.
+    document.getSelection()?.removeAllRanges();
 
     if (event.pointerType === 'touch') {
       touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -659,6 +664,12 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
     const handle = current && current.page === page.index ? handleAt(page, current, event.clientX, event.clientY) : null;
     const point = viewer.toPdf(page, event.clientX, event.clientY);
     const hit = handle ? current : topHit(page, point);
+    // Dedo fora do texto (com "Só caneta" desligado): rola a página, como num leitor comum.
+    if (!hit && event.pointerType === 'touch' && !onTextAt(event.clientX, event.clientY)) {
+      select(null);
+      startPan(event);
+      return;
+    }
     if (!hit) {
       select(null);
       startTextSelection(event);
@@ -701,7 +712,8 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
     } else if (gesture.kind === 'textselect') {
       if (gesture.native) return;
       const focus = caretAt(event.clientX, event.clientY);
-      gesture.anchor ??= caretAt(...gesture.startClient);
+      // Arrasto que começa fora do texto passa a selecionar a partir do primeiro trecho de texto que encontrar.
+      gesture.anchor ??= focus;
       if (focus && gesture.anchor) extendSelection(gesture.anchor, focus);
     } else moveDraw(event);
   });
@@ -733,9 +745,14 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
     } else if (g.kind === 'textselect') {
       gesture = null;
       const { clientX, clientY } = event;
+      const dragged = Math.hypot(clientX - g.startClient[0], clientY - g.startClient[1]) >= 6;
       // Espera o navegador terminar de atualizar a seleção.
       setTimeout(() => {
-        if (document.getSelection().isCollapsed) {
+        const selection = document.getSelection();
+        // Só conta a seleção que este gesto fez: um arrasto (ou a palavra do duplo toque).
+        const madeNow = !selection.isCollapsed && (g.native || dragged);
+        if (!madeNow) {
+          selection.removeAllRanges();
           if (g.hit) openAnnot(g.hit, clientX, clientY);
           return;
         }
@@ -748,6 +765,14 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
   window.addEventListener('pointercancel', (event) => {
     endTouch(event);
     if (gesture?.pointerId === event.pointerId) dropGesture();
+  });
+
+  // No iPad, o iOS faz a própria seleção de texto com a caneta segurada ou com o dedo, e isso virava marcação.
+  // Só a seleção que este app faz (arrasto ou duplo toque) é aceita.
+  document.addEventListener('selectstart', (event) => {
+    if (!document.body.classList.contains('ipad')) return;
+    if (gesture?.kind === 'textselect' && gesture.native) return;
+    event.preventDefault();
   });
 
   viewer.scroller.addEventListener('pointermove', (event) => {

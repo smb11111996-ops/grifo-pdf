@@ -133,7 +133,10 @@ export class Viewer extends EventTarget {
     page.renderTask?.cancel();
 
     const { viewport, proxy } = page;
-    const ratio = Math.min(window.devicePixelRatio || 1, 4096 / Math.max(viewport.width, viewport.height) || 1);
+    // iPad: o Safari derruba a página se os canvas somarem muita memória; páginas ampliadas usam menos pixels.
+    const limits = [window.devicePixelRatio || 1, 4096 / Math.max(viewport.width, viewport.height) || 1];
+    if (document.body.classList.contains('ipad')) limits.push(Math.sqrt(8e6 / (viewport.width * viewport.height)));
+    const ratio = Math.min(...limits);
     // Desenha fora da tela e troca no fim, para a página não piscar.
     const canvas = document.createElement('canvas');
     canvas.width = Math.floor(viewport.width * ratio);
@@ -175,8 +178,9 @@ export class Viewer extends EventTarget {
   /** Libera a memória das páginas distantes. */
   #release() {
     if (!this.#visible.size) return;
-    const min = Math.min(...this.#visible) - KEEP_AROUND;
-    const max = Math.max(...this.#visible) + KEEP_AROUND;
+    const keep = document.body.classList.contains('ipad') ? 2 : KEEP_AROUND; // no iPad, menos páginas na memória
+    const min = Math.min(...this.#visible) - keep;
+    const max = Math.max(...this.#visible) + keep;
     for (const page of this.pages) {
       if ((page.index >= min && page.index <= max) || !page.key) continue;
       page.renderTask?.cancel();

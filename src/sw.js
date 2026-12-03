@@ -1,7 +1,7 @@
-// Modo offline: guarda o app e as bibliotecas no aparelho na primeira vez que são usados.
-// O build de publicação troca __VERSAO__ por um identificador novo a cada geração,
-// assim um novo deploy substitui o cache antigo.
-const CACHE = 'grifo-ipad-mx6eb3rt';
+// Modo offline: guarda o app no aparelho. Quando há internet, busca a versão mais nova primeiro,
+// então as correções chegam ao iPad sem precisar apagar o app. Sem internet, usa a cópia guardada.
+// O build de publicação troca __VERSAO__ por um identificador novo a cada geração.
+const CACHE = 'grifo-ipad-mx834x90';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -20,14 +20,13 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);
-      const cached = await cache.match(request);
-      if (cached) return cached;
       try {
         const response = await fetch(request);
         if (response.status === 200) cache.put(request, response.clone());
         return response;
       } catch {
-        return new Response('Sem conexão e este arquivo ainda não foi guardado no aparelho.', { status: 503 });
+        const cached = await cache.match(request);
+        return cached ?? new Response('Sem conexão e este arquivo ainda não foi guardado no aparelho.', { status: 503 });
       }
     })(),
   );

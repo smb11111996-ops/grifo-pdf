@@ -84,3 +84,12 @@ body.ipad .signature-pad { width: min(420px, 80vw); height: auto; }
 @media (orientation: portrait) {
   body.ipad #sidebar { width: min(330px, 80vw); }
 }
+
+/* Textos que mudam entre o computador e o iPad. */
+.hint-ipad { display: none; }
+body.ipad .hint-ipad { display: block; }
+body.ipad .hint-desktop { display: none; }
+
+/* Rolagem só pelo app: o iPad não rola nem amplia a página por conta própria.
+   Antes, uma rolagem que começava na margem da página era cancelada pelo navegador e o gesto morria. */
+body.ipad #viewer { touch-action: none; overscroll-behavior: contain; }

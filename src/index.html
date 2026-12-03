@@ -39,7 +39,9 @@
           <button id="w-merge">Combinar PDFs</button>
           <button id="w-images">Criar PDF de imagens</button>
         </div>
-        <p class="hint">Você também pode arrastar um PDF para esta janela.</p>
+        <p id="compat" class="compat" hidden></p>
+        <p class="hint hint-desktop">Você também pode arrastar um PDF para esta janela.</p>
+        <p class="hint hint-ipad">Toque em Abrir PDF e escolha o arquivo no app Arquivos.</p>
         <div id="recent"></div>
       </div>
     </section>
@@ -56,6 +58,7 @@
   <div id="toast" role="status"></div>
   <div id="print-area"></div>
 
+  <script src="js/compat.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

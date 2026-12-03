@@ -381,6 +381,7 @@ dialog label.check { display: flex; gap: 8px; align-items: center; }
 #welcome h1 { margin: 0 0 6px; font-size: 30px; }
 #welcome .actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 18px 0 8px; }
 #welcome .hint { color: var(--muted); }
+.compat { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: #fff3cd; color: #5c4400; text-align: left; line-height: 1.4; }
 #recent { text-align: left; margin-top: 20px; }
 #recent button { display: block; width: 100%; text-align: left; margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #recent small { color: var(--muted); }
