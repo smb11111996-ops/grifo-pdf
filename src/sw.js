@@ -1,7 +1,7 @@
 // Modo offline: guarda o app no aparelho. Quando há internet, busca a versão mais nova primeiro,
 // então as correções chegam ao iPad sem precisar apagar o app. Sem internet, usa a cópia guardada.
 // O build de publicação troca __VERSAO__ por um identificador novo a cada geração.
-const CACHE = 'grifo-ipad-mx834x90';
+const CACHE = 'grifo-ipad-mxdm8ge7';
 
 self.addEventListener('install', () => self.skipWaiting());
 

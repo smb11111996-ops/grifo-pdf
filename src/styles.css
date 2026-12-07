@@ -382,6 +382,16 @@ dialog label.check { display: flex; gap: 8px; align-items: center; }
 #welcome .actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 18px 0 8px; }
 #welcome .hint { color: var(--muted); }
 .compat { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: #fff3cd; color: #5c4400; text-align: left; line-height: 1.4; }
+
+/* Intensidade das cores e editor de cores */
+.intensity { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; padding: 0 6px; }
+.intensity input[type="range"] { width: 96px; padding: 0; border: 0; }
+.pct { display: inline-block; min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+.color-list { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow: auto; padding-right: 2px; }
+.color-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.color-row input[type="text"] { flex: 1; min-width: 120px; }
+.color-row input[type="color"] { width: 40px; height: 32px; padding: 2px; flex: none; }
+.color-row .intensity input[type="range"] { width: 90px; }
 #recent { text-align: left; margin-top: 20px; }
 #recent button { display: block; width: 100%; text-align: left; margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #recent small { color: var(--muted); }

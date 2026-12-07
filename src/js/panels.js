@@ -1,5 +1,5 @@
 // Painéis laterais: miniaturas, sumário/marcadores, comentários e busca.
-import { annotBounds } from './geometry.js';
+import { TEXT_MARKUPS, annotBounds } from './geometry.js';
 import { TYPE_NAMES, prefs } from './prefs.js';
 import { searchDocument } from './search.js';
 import { store } from './store.js';
@@ -185,7 +185,7 @@ export function createPanels({ viewer, tools, onExportSummary }) {
         page = a.page;
         body.append(el('div', { class: 'sidebar-title' }, `Página ${page + 1}`));
       }
-      const label = a.type === 'highlight' ? prefs.labelFor(a.color) : '';
+      const label = TEXT_MARKUPS.includes(a.type) ? prefs.labelFor(a.color) : '';
       body.append(
         el(
           'div',
@@ -270,7 +270,7 @@ export function createPanels({ viewer, tools, onExportSummary }) {
     store.add(
       ...search.results
         .filter((r) => r.quads.length)
-        .map((r) => ({ type: 'highlight', page: r.page, quads: r.quads, quoted: r.match, color: style.color, opacity: style.opacity })),
+        .map((r) => ({ type: 'highlight', page: r.page, quads: r.quads, quoted: r.match, color: style.color, opacity: prefs.intensityFor(style.color) })),
     );
     toast(`${search.results.length} ocorrência(s) grifada(s)`);
   }

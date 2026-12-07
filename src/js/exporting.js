@@ -1,5 +1,5 @@
 // Resumo de estudo, exportação em imagem/texto e impressão.
-import { annotBounds, wrapText } from './geometry.js';
+import { TEXT_MARKUPS, annotBounds, wrapText } from './geometry.js';
 import { PDFLib, canvasToPng, openPdf, rasterizeText } from './lib.js';
 import { currentBytes } from './pageops.js';
 import { platform } from './platform.js';
@@ -22,7 +22,7 @@ async function summaryItems(viewer) {
     if (!quoted && a.quads) quoted = await textUnder(viewer.pdf, a.page + 1, a.quads);
     items.push({
       page: a.page,
-      kind: (a.type === 'highlight' && prefs.labelFor(a.color)) || TYPE_NAMES[a.type] || a.type,
+      kind: (TEXT_MARKUPS.includes(a.type) && prefs.labelFor(a.color)) || TYPE_NAMES[a.type] || a.type,
       quoted: quoted || '',
       comment: a.text || '',
       replies: (a.replies ?? []).map((r) => `${r.author}: ${r.text}`),

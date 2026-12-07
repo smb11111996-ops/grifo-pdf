@@ -139,7 +139,7 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
     if (!parts.length) return null;
     const style = prefs.style(type);
     const created = store.add(
-      ...parts.map(({ page, quads, quoted }) => ({ type, page, quads, quoted, color: color ?? style.color, opacity: style.opacity })),
+      ...parts.map(({ page, quads, quoted }) => ({ type, page, quads, quoted, color: color ?? style.color, opacity: prefs.intensityFor(color ?? style.color) })),
     );
     document.getSelection().removeAllRanges();
     return created[0];
@@ -493,7 +493,7 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
         ...viewer.toPdf(page, left, bottom),
         ...viewer.toPdf(page, right, bottom),
       ];
-      store.add({ type: 'highlight', area: true, page: index, quads: [quad], quoted: '', color: style.color, opacity: style.opacity });
+      store.add({ type: 'highlight', area: true, page: index, quads: [quad], quoted: '', color: style.color, opacity: prefs.intensityFor(style.color) });
       return;
     }
     store.add({

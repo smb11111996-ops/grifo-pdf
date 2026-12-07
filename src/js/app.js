@@ -8,6 +8,7 @@ import { exportImages, exportSummary, exportText, printDocument } from './export
 import { createPanels } from './panels.js';
 import { deletePages, extractToFile, insertBlankPage, insertFiles, rotatePages, splitEvery } from './pageops.js';
 import { INK_COLORS, prefs } from './prefs.js';
+import { colorControls } from './colors.js';
 import { STAMPS, createTools } from './tools.js';
 import { store } from './store.js';
 import { Viewer } from './viewer.js';
@@ -381,6 +382,35 @@ const iconButton = (key, iconName, title, onclick) => {
   return quick[key];
 };
 
+// A última marcação escolhida: cores e intensidade da faixa Grifar valem para ela.
+let markupTool = 'highlight';
+const MARKUP_BUTTONS = {
+  highlight: ['Grifar', 'highlight', 'G'],
+  underline: ['Sublinhar', 'underline'],
+  strikeout: ['Tachar', 'strikeout'],
+  squiggly: ['Ondulado', 'squiggly'],
+  area: ['Área', 'area'],
+};
+const markupButton = (name) => {
+  const [label, iconName, hint] = MARKUP_BUTTONS[name];
+  const button = el(
+    'button',
+    {
+      class: 'tool',
+      title: hint ? `${label} (${hint})` : label,
+      onclick: guard(() => {
+        markupTool = name;
+        setTool(name);
+        showTab('Grifar');
+      }),
+    },
+    icon(iconName),
+    label,
+  );
+  ribbonButtons.set(name, button);
+  return button;
+};
+
 const TABS = {
   Início: () => [
     action('Abrir', 'open', openFile, 'Ctrl+O'),
@@ -407,28 +437,14 @@ const TABS = {
     toolButton('select', 'Selecionar', 'select', 'V'),
     toolButton('hand', 'Mão', 'hand', 'H'),
     sep(),
-    ...prefs.labels.map((label) =>
-      el(
-        'button',
-        {
-          class: 'tool',
-          title: `Grifar como “${label.name}”`,
-          onclick: guard(() => {
-            prefs.setStyle('highlight', { color: label.color });
-            prefs.setStyle('area', { color: label.color });
-            setTool('highlight');
-          }),
-        },
-        el('span', { class: 'swatch', style: `background:${label.color}` }),
-        label.name,
-      ),
-    ),
+    markupButton('highlight'),
+    markupButton('underline'),
+    markupButton('strikeout'),
+    markupButton('squiggly'),
+    markupButton('area'),
     sep(),
-    toolButton('highlight', 'Grifar', 'highlight', 'G'),
-    toolButton('underline', 'Sublinhar', 'underline'),
-    toolButton('strikeout', 'Tachar', 'strikeout'),
-    toolButton('squiggly', 'Ondulado', 'squiggly'),
-    toolButton('area', 'Área', 'area'),
+    // As cores e a intensidade valem para a marcação escolhida acima.
+    ...colorControls({ tool: markupTool, setTool, rerender: () => showTab('Grifar') }),
     sep(),
     toolButton('note', 'Nota', 'note', 'N'),
     toolButton('text', 'Caixa de texto', 'text', 'T'),

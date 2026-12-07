@@ -55,6 +55,7 @@ const PATHS = {
   rotateView: 'M12 4a8 8 0 1 0 8 8M20 4v5h-5M9 9h6v6H9z',
   close: 'M6 6l12 12M18 6L6 18',
   plus: 'M12 5v14M5 12h14',
+  palette: 'M12 3a9 9 0 1 0 0 18 1.6 1.6 0 0 0 1.2-2.7 1.6 1.6 0 0 1 1.2-2.7H17a4 4 0 0 0 4-4 9 9 0 0 0-9-9.3z',
   lock: 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6zM12 15v2',
   unlock: 'M7 11V8a5 5 0 0 1 9.5-2M6 11h12v9H6zM12 15v2',
 };
