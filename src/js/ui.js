@@ -113,8 +113,16 @@ export function dialog({ title, content = [], buttons, onOpen, validate }) {
       { label: 'OK', value: true, class: 'primary' },
     ];
     let result = null;
+    // A escolha vale assim que o botão é usado; o evento "close" só cobre o Esc e fechamentos do sistema.
+    let settled = false;
+    const settle = (value) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
     const finish = (value) => {
       result = value;
+      settle(value);
       box.close();
     };
     const form = el(
@@ -141,7 +149,7 @@ export function dialog({ title, content = [], buttons, onOpen, validate }) {
       ),
     );
     box.replaceChildren(form);
-    box.addEventListener('close', () => resolve(result), { once: true });
+    box.addEventListener('close', () => settle(result), { once: true });
     box.showModal();
     onOpen?.(form, finish);
   });

@@ -383,6 +383,11 @@ dialog label.check { display: flex; gap: 8px; align-items: center; }
 #welcome .hint { color: var(--muted); }
 .compat { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: #fff3cd; color: #5c4400; text-align: left; line-height: 1.4; }
 
+/* PDFs salvos no iPad: uma linha por PDF, com abrir e apagar */
+.saved-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.saved-row .saved-open { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#recent .saved-row > button:last-child { width: auto; margin: 0; flex: none; }
+
 /* Intensidade das cores e editor de cores */
 .intensity { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; padding: 0 6px; }
 .intensity input[type="range"] { width: 96px; padding: 0; border: 0; }

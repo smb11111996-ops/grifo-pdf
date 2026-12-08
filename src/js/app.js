@@ -9,6 +9,7 @@ import { createPanels } from './panels.js';
 import { deletePages, extractToFile, insertBlankPage, insertFiles, rotatePages, splitEvery } from './pageops.js';
 import { INK_COLORS, prefs } from './prefs.js';
 import { colorControls, freehandControls } from './colors.js';
+import { keepSaved, libraryId, listSaved, loadPdf, removePdf, savePdf } from './library.js';
 import { STAMPS, createTools } from './tools.js';
 import { store } from './store.js';
 import { Viewer } from './viewer.js';
@@ -109,8 +110,48 @@ function scheduleRecovery() {
   }, 15000);
 }
 
+/** Salva no app: substitui a versão anterior deste PDF (no iPad não cria arquivo novo no Arquivos). */
+async function saveInLibrary() {
+  if (!store.dirty && store.doc.libId) {
+    toast('Nada novo para salvar.');
+    return true;
+  }
+  setStatus('Salvando…');
+  try {
+    const version = store.version;
+    const bytes = await io.exportBytes(store.state.base, store.state, { rasterizeText });
+    const id = store.doc.libId ?? libraryId(store.doc.name, store.state.base);
+    await savePdf(id, store.doc.name, bytes);
+    store.doc = { ...store.doc, libId: id };
+    store.markSaved(version);
+    setStatus(`Salvo no app às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`);
+    toast('Salvo. A versão anterior deste PDF foi substituída.');
+    return true;
+  } catch (error) {
+    setStatus('');
+    fail(new Error(`Não foi possível salvar no app: ${error.message}. Use Enviar cópia para guardar no Arquivos.`));
+    return false;
+  }
+}
+
+/** Enviar cópia (iPad): manda uma cópia ao app Arquivos. O PDF salvo no app não muda. */
+async function sendCopy() {
+  setStatus('Preparando cópia…');
+  try {
+    const bytes = await io.exportBytes(store.state.base, store.state, { rasterizeText });
+    await platform.writeFile(`${stem()}.pdf`, bytes);
+    setStatus('Cópia pronta para enviar');
+    return true;
+  } catch (error) {
+    setStatus('');
+    fail(new Error(`Não foi possível enviar a cópia: ${error.message}`));
+    return false;
+  }
+}
+
 async function save({ as = false } = {}) {
   if (!store.state) return false;
+  if (IPAD) return as ? sendCopy() : saveInLibrary();
   let path = store.doc.path;
   if (as || !path) {
     path = await platform.saveDialog({ defaultPath: path ?? `${stem()}.pdf`, name: 'PDF', extensions: ['pdf'] });
@@ -124,7 +165,7 @@ async function save({ as = false } = {}) {
     const version = store.version;
     const bytes = await io.exportBytes(store.state.base, store.state, { rasterizeText });
     await platform.writeFile(path, bytes);
-    store.doc = { name: basename(path), path };
+    store.doc = { ...store.doc, name: basename(path), path };
     store.markSaved(version);
     await platform.recoveryClear(path);
     setStatus(`Salvo em ${basename(path)}`);
@@ -187,7 +228,7 @@ async function loadDocument(file) {
     );
   }
   store.open(
-    { name: file.name, path: file.path ?? null },
+    { name: file.name, path: file.path ?? null, libId: file.libId ?? null },
     { base: bytes, annots: parsed.annots, lifted: parsed.lifted, bookmarks: parsed.bookmarks },
     { dirty: restored },
   );
@@ -204,7 +245,112 @@ async function loadDocument(file) {
 async function openFile() {
   const [file] = await platform.openDialog({});
   if (!file || !(await canDiscardChanges())) return;
+  if (IPAD) {
+    // Se este PDF já foi salvo no app, oferece a versão salva (com os grifos e comentários).
+    file.libId = libraryId(file.name, file.data);
+    const saved = (await listSaved()).find((item) => item.id === file.libId);
+    if (saved) {
+      const choice = await dialog({
+        title: 'Este PDF já foi salvo no app',
+        content:
+          'Há uma versão salva deste PDF, com os grifos e comentários. Se abrir o arquivo original, o próximo Salvar substitui a versão salva.',
+        buttons: [
+          { label: 'Cancelar', value: 'cancel' },
+          { label: 'Abrir o arquivo', value: 'file' },
+          { label: 'Abrir a salva', value: 'saved', class: 'primary' },
+        ],
+      });
+      if (choice === 'cancel') return;
+      if (choice === 'saved') {
+        const bytes = await loadPdf(saved.id);
+        await loadDocument({ name: file.name, path: null, data: bytes, libId: saved.id });
+        return;
+      }
+    }
+  }
   await loadDocument(file);
+}
+
+/** Abre um PDF salvo no app (iPad). */
+async function openSaved(item) {
+  if (!(await canDiscardChanges())) return;
+  const bytes = await loadPdf(item.id);
+  await loadDocument({ name: item.name, path: null, data: bytes, libId: item.id });
+}
+
+async function removeSaved(item, after) {
+  const yes = await confirmDialog(
+    'Apagar este PDF salvo?',
+    `"${item.name}" será apagado do app. O arquivo original no app Arquivos não é afetado. Não dá para desfazer.`,
+    'Apagar',
+    'Cancelar',
+  );
+  if (!yes) return;
+  await removePdf(item.id);
+  toast('PDF salvo apagado.');
+  await after?.();
+}
+
+/** Uma linha da lista de PDFs salvos: abre a versão salva ou apaga. */
+function savedRow(item, after) {
+  const when = new Date(item.updated).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  return el(
+    'div',
+    { class: 'saved-row' },
+    el(
+      'button',
+      {
+        class: 'saved-open',
+        title: 'Abrir esta versão salva',
+        onclick: guard(() => {
+          document.getElementById('dialog')?.close();
+          return openSaved(item);
+        }),
+      },
+      item.name,
+      el('small', {}, ` · ${when}`),
+    ),
+    el(
+      'button',
+      {
+        class: 'flat danger',
+        title: 'Apagar este PDF salvo',
+        'aria-label': 'Apagar este PDF salvo',
+        onclick: guard(() => {
+          document.getElementById('dialog')?.close();
+          return removeSaved(item, after);
+        }),
+      },
+      icon('trash'),
+    ),
+  );
+}
+
+/** Lista dos PDFs salvos no iPad, na tela inicial. */
+async function renderSavedList(container) {
+  const saved = await listSaved();
+  container.replaceChildren(
+    ...(saved.length
+      ? [el('small', {}, 'Salvos neste iPad'), ...saved.slice(0, 10).map((item) => savedRow(item, () => renderSavedList(container)))]
+      : []),
+  );
+}
+
+/** Janela com os PDFs salvos no iPad (botão PDFs salvos). */
+async function openLibrary() {
+  const saved = await listSaved();
+  if (!saved.length) {
+    toast('Nenhum PDF salvo neste iPad ainda. Use Salvar para guardar o PDF editado.');
+    return;
+  }
+  await dialog({
+    title: 'PDFs salvos neste iPad',
+    content: [
+      el('p', {}, 'Salvar substitui a versão anterior do mesmo PDF. Os arquivos originais do app Arquivos não mudam.'),
+      el('div', { class: 'color-list' }, saved.map((item) => savedRow(item, openLibrary))),
+    ],
+    buttons: [{ label: 'Fechar', value: null, class: 'primary' }],
+  });
 }
 
 async function openRecent(path) {
@@ -438,7 +584,8 @@ const TABS = {
   Início: () => [
     action('Abrir', 'open', openFile, 'Ctrl+O'),
     action('Salvar', 'save', () => save(), 'Ctrl+S'),
-    action('Salvar como', 'saveAs', () => save({ as: true }), 'Ctrl+Shift+S'),
+    action(IPAD ? 'Enviar cópia' : 'Salvar como', 'saveAs', () => save({ as: true }), 'Ctrl+Shift+S'),
+    ...(IPAD ? [action('PDFs salvos', 'bookmark', () => openLibrary())] : []),
     action('Imprimir', 'print', () => printDocument(viewer), 'Ctrl+P'),
     sep(),
     action('Desfazer', 'undo', undo, 'Ctrl+Z'),
@@ -804,6 +951,7 @@ window.addEventListener('beforeunload', (event) => {
 });
 
 async function renderWelcome() {
+  if (IPAD) return renderSavedList($('recent'));
   const list = await platform.recent();
   $('recent').replaceChildren(
     ...(list.length
@@ -818,6 +966,7 @@ async function renderWelcome() {
 }
 
 async function start() {
+  if (IPAD) keepSaved();
   showTab(currentTab);
   updateChrome();
   const initial = await platform.initialFile();
