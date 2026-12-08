@@ -52,9 +52,44 @@ export function grow([x1, y1, x2, y2], d) {
 /** Retângulo (/Rect) que envolve a anotação. */
 export function annotBounds(a) {
   if (TEXT_MARKUPS.includes(a.type)) return grow(pointsBounds(a.quads.flatMap(quadPoints)), 1.5);
-  if (a.type === 'ink') return grow(pointsBounds(a.strokes.flat()), (a.width || 2) / 2 + 1);
+  if (a.type === 'ink') return grow(pointsBounds(a.strokes.flat()), inkMaxWidth(a) / 2 + 1);
   if (a.type === 'line') return grow(pointsBounds([a.from, a.to]), (a.width || 2) * (a.arrow ? 5 : 1) + 1);
   return normRect(a.rect);
+}
+
+/** Maior espessura do traço (pontos PDF). Traços sem espessura por ponto usam `width`. */
+export function inkMaxWidth(a) {
+  let max = a.width || 2;
+  for (const ws of a.widths ?? []) for (const w of ws) if (w > max) max = w;
+  return max;
+}
+
+/** Contorno de um trecho com espessura por ponto: lado esquerdo e, de volta, o direito. */
+export function inkOutline(points, widths) {
+  const n = points.length;
+  if (n === 1) {
+    const r = (widths[0] || 1) / 2;
+    return [Array.from({ length: 16 }, (_, k) => {
+      const t = (k / 16) * Math.PI * 2;
+      return [points[0][0] + r * Math.cos(t), points[0][1] + r * Math.sin(t)];
+    })];
+  }
+  const left = [];
+  const right = [];
+  for (let i = 0; i < n; i += 1) {
+    const p = points[i];
+    const before = points[Math.max(0, i - 1)];
+    const after = points[Math.min(n - 1, i + 1)];
+    const dx = after[0] - before[0];
+    const dy = after[1] - before[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const h = (widths[i] || 1) / 2;
+    const nx = (-dy / len) * h;
+    const ny = (dx / len) * h;
+    left.push([p[0] + nx, p[1] + ny]);
+    right.push([p[0] - nx, p[1] - ny]);
+  }
+  return [[...left, ...right.reverse()]];
 }
 
 export function distToSegment([px, py], [ax, ay], [bx, by]) {
@@ -73,7 +108,7 @@ export function inRect([x, y], [x1, y1, x2, y2]) {
 export function hitTest(a, p, tol = 4) {
   if (TEXT_MARKUPS.includes(a.type)) return a.quads.some((q) => inRect(p, grow(pointsBounds(quadPoints(q)), 1)));
   if (a.type === 'ink') {
-    const reach = tol + (a.width || 2) / 2;
+    const reach = tol + inkMaxWidth(a) / 2;
     return a.strokes.some((s) =>
       s.length === 1
         ? Math.hypot(p[0] - s[0][0], p[1] - s[0][1]) <= reach

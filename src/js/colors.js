@@ -1,6 +1,6 @@
 // Cores de grifo: a faixa de cores da ferramenta de marcação, a intensidade e o editor de cores.
 import { TEXT_MARKUPS } from './geometry.js';
-import { prefs } from './prefs.js';
+import { INK_COLORS, prefs } from './prefs.js';
 import { store } from './store.js';
 import { dialog, el, icon, toast } from './ui.js';
 
@@ -77,6 +77,59 @@ export function intensityControl(color, rerender) {
     },
   });
   return el('label', { class: 'intensity', title: 'Intensidade da cor atual' }, 'Intensidade', slider, out);
+}
+
+/** Cores e espessura do desenho à mão livre (caneta e marcador). */
+export function freehandControls({ tool, setTool, rerender }) {
+  const style = prefs.style(tool);
+  const palette = tool === 'marker' ? prefs.labels.map((l) => l.color) : INK_COLORS;
+  const out = el('output', { class: 'pct' }, `${style.width} pt`);
+  const width = el('input', {
+    type: 'range',
+    min: 0.5,
+    max: 14,
+    step: 0.5,
+    value: style.width || 2,
+    'aria-label': 'Espessura do traço',
+    title: 'Espessura do traço',
+    oninput: () => {
+      out.textContent = `${width.value} pt`;
+    },
+    onchange: () => prefs.setStyle(tool, { width: Number(width.value) }),
+  });
+  return [
+    el(
+      'div',
+      { class: 'swatches palette', role: 'group', 'aria-label': 'Cores do desenho' },
+      palette.map((color) =>
+        el('button', {
+          type: 'button',
+          class: 'swatch',
+          title: color,
+          'aria-label': `Cor ${color}`,
+          style: `background:${color}`,
+          'aria-pressed': String(sameColor(color, style.color)),
+          onclick: () => {
+            prefs.setStyle(tool, { color });
+            setTool(tool);
+            rerender();
+          },
+        }),
+      ),
+    ),
+    el('input', {
+      type: 'color',
+      value: style.color,
+      title: 'Outra cor',
+      'aria-label': 'Outra cor',
+      onchange: (e) => {
+        prefs.setStyle(tool, { color: e.target.value });
+        setTool(tool);
+        rerender();
+      },
+    }),
+    el('label', { class: 'intensity', title: 'Espessura do traço' }, 'Espessura', width, out),
+  ];
 }
 
 /** Editor da paleta: nome, cor e intensidade de cada cor; adicionar e remover. */

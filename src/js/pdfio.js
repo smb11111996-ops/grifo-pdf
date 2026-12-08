@@ -9,6 +9,7 @@ import {
   TEXT_MARKUPS,
   annotBounds,
   hexToRgb,
+  inkOutline,
   localFrame,
   normRect,
   quadPoints,
@@ -433,10 +434,22 @@ export function createPdfIO(PDFLib) {
     };
   }
 
+  /** Traço com espessura variável: o contorno de cada trecho, preenchido. */
+  function inkFillOps(a, color) {
+    const ops = [setFillingRgbColor(...color)];
+    a.strokes.forEach((points, i) => {
+      for (const ring of inkOutline(points, a.widths[i] ?? [])) {
+        ring.forEach((p, k) => ops.push(k ? lineTo(...p) : moveTo(...p)));
+        ops.push(closePath(), fill());
+      }
+    });
+    return ops;
+  }
+
   async function appearanceFor(a, res, rect) {
     const color = hexToRgb(a.color);
     const state = { Type: 'ExtGState', ca: a.opacity ?? 1, CA: a.opacity ?? 1 };
-    if (a.type === 'highlight') state.BM = 'Multiply';
+    if (a.type === 'highlight' || a.marker) state.BM = 'Multiply';
     let resources = {};
     let ops = [];
 
@@ -451,8 +464,8 @@ export function createPdfIO(PDFLib) {
         ops = [setFillingRgbColor(...hexToRgb(a.fill)), setStrokingRgbColor(...color), setLineWidth(w), ...path, fillAndStroke()];
       } else ops = [setStrokingRgbColor(...color), setLineWidth(w), ...path, stroke()];
     } else if (a.type === 'ink') {
-      ops = [setStrokingRgbColor(...color), setLineWidth(a.width || 2), setLineCap(LineCapStyle.Round), setLineJoin(LineJoinStyle.Round)];
-      for (const points of a.strokes) {
+      ops = a.widths ? inkFillOps(a, color) : [setStrokingRgbColor(...color), setLineWidth(a.width || 2), setLineCap(LineCapStyle.Round), setLineJoin(LineJoinStyle.Round)];
+      for (const points of a.widths ? [] : a.strokes) {
         ops.push(moveTo(...points[0]));
         for (const p of points.length > 1 ? points.slice(1) : points) ops.push(lineTo(...p));
         ops.push(stroke());
@@ -510,7 +523,7 @@ export function createPdfIO(PDFLib) {
     if ((a.opacity ?? 1) < 1) set('CA', PDFNumber.of(a.opacity));
 
     const extras = { type: a.type, rect, color: a.color };
-    for (const key of ['quoted', 'rot', 'fontSize', 'fill', 'label', 'image', 'area']) {
+    for (const key of ['quoted', 'rot', 'fontSize', 'fill', 'label', 'image', 'area', 'marker']) {
       if (a[key] !== undefined && a[key] !== null) extras[key] = a[key];
     }
 
@@ -522,6 +535,7 @@ export function createPdfIO(PDFLib) {
       set('BS', context.obj({ W: a.width || 2 }));
       extras.width = a.width;
       extras.strokes = a.strokes.map((s) => s.map((p) => p.map(round)));
+      if (a.widths) extras.widths = a.widths.map((ws) => ws.map(round));
     } else if (a.type === 'line') {
       set('L', context.obj([...a.from, ...a.to].map(round)));
       set('BS', context.obj({ W: a.width || 2 }));

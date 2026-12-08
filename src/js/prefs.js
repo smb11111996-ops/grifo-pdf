@@ -60,6 +60,7 @@ const DEFAULT_STYLE = {
   note: { color: '#ffd43b', opacity: 1 },
   text: { color: '#111827', opacity: 1, fontSize: 12, fill: null },
   pen: { color: '#1d4ed8', opacity: 1, width: 2 },
+  marker: { color: '#ffe14d', opacity: 0.5, width: 12 },
   rect: { color: '#e5484d', opacity: 1, width: 2, fill: null },
   ellipse: { color: '#e5484d', opacity: 1, width: 2, fill: null },
   line: { color: '#e5484d', opacity: 1, width: 2 },

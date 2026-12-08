@@ -2,14 +2,17 @@
 // Caneta e dedo: com "Só caneta" ligado, a caneta marca e o dedo só navega (rola e dá pinça para zoom).
 // Enquanto a caneta escreve, qualquer toque (palma) é ignorado.
 import { TEXT_MARKUPS, annotBounds, hitTest, mergeLineRects, normRect, translateAnnot } from './geometry.js';
-import { handles, screenRect, svg, toScreen, unit } from './overlay.js';
+import { handles, inkNode, screenRect, svg, toScreen, unit } from './overlay.js';
 import { INK_COLORS, TYPE_NAMES, prefs } from './prefs.js';
 import { store } from './store.js';
 import { el, hidePopup, icon, showPopup, toast } from './ui.js';
 
 export const STAMPS = ['IMPORTANTE', 'REVISAR', 'DÚVIDA', 'APRENDIDO', 'CAI NA PROVA', 'RESUMIR'];
 const MARKUP_TOOLS = new Set(TEXT_MARKUPS);
-const DRAW_TOOLS = new Set(['area', 'note', 'text', 'pen', 'eraser', 'rect', 'ellipse', 'line', 'arrow', 'stamp', 'image', 'signature', 'cover']);
+const DRAW_TOOLS = new Set(['area', 'note', 'text', 'pen', 'marker', 'inkeraser', 'eraser', 'rect', 'ellipse', 'line', 'arrow', 'stamp', 'image', 'signature', 'cover']);
+// Desenho à mão livre (caneta e marcador) e as duas borrachas.
+const FREEHAND = new Set(['pen', 'marker']);
+const ERASERS = new Set(['eraser', 'inkeraser']);
 
 export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
   let tool = 'select';
@@ -229,7 +232,7 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
       el('label', { class: 'row' }, label, el('input', { type: 'range', min, max, step, value, onchange: (e) => apply(Number(e.target.value)) }));
 
     const options = el('div', { class: 'row' });
-    if (['ink', 'line', 'rect', 'ellipse'].includes(a.type)) options.append(range('Espessura', a.width || 2, 0.5, 16, 0.5, (width) => patch({ width })));
+    if (['ink', 'line', 'rect', 'ellipse'].includes(a.type)) options.append(range('Espessura', a.width || 2, 0.5, 16, 0.5, (width) => patch({ width, ...(a.widths ? { widths: a.widths.map((ws) => ws.map((w) => (w * width) / (a.width || 2))) } : {}) })));
     if (a.type === 'text') options.append(range('Letra', a.fontSize || 12, 7, 48, 1, (fontSize) => patch({ fontSize })));
     if (a.type !== 'cover') options.append(range('Opacidade', a.opacity, 0.15, 1, 0.05, (opacity) => patch({ opacity })));
     if (a.type === 'rect' || a.type === 'ellipse' || a.type === 'text') {
@@ -366,6 +369,14 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
     page.overLayer.append(node);
   }
 
+  /** Espessura de cada ponto do traço: a caneta acompanha a pressão; dedo e mouse usam a espessura cheia. */
+  function strokeWidth(event, kind) {
+    const base = prefs.style(kind).width || 2;
+    if (event.pointerType !== 'pen') return base;
+    const pressure = event.pressure > 0 ? Math.min(1, event.pressure) : 0.5;
+    return base * (0.35 + 0.65 * pressure);
+  }
+
   function startDraw(page, event) {
     const point = viewer.toPdf(page, event.clientX, event.clientY);
     const { clientX: x, clientY: y } = event;
@@ -398,17 +409,18 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
       start: point,
       startClient: [x, y],
       points: [point],
+      widths: [strokeWidth(event, tool)],
       erased: new Set(),
       pointerId: event.pointerId,
       pointerType: event.pointerType,
     };
-    if (tool === 'eraser') erase(event);
+    if (ERASERS.has(tool)) erase(event);
   }
 
   function erase(event) {
     const { page, erased } = gesture;
     const point = viewer.toPdf(page, event.clientX, event.clientY);
-    const hit = topHit(page, point, (a) => !erased.has(a.id));
+    const hit = topHit(page, point, (a) => !erased.has(a.id) && (gesture.kind !== 'inkeraser' || a.type === 'ink'));
     if (!hit) return;
     erased.add(hit.id);
     const all = viewer.annots;
@@ -419,7 +431,7 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
 
   function moveDraw(event) {
     const { kind, page, start, startClient } = gesture;
-    if (kind === 'eraser') return erase(event);
+    if (ERASERS.has(kind)) return erase(event);
     const point = viewer.toPdf(page, event.clientX, event.clientY);
     const box = page.div.getBoundingClientRect();
     const a = toScreen(page.viewport, start);
@@ -429,10 +441,16 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
     const style = prefs.style(kind === 'pen' ? 'pen' : kind);
     const stroke = { stroke: style.color, 'stroke-width': (style.width || 1.5) * unit(page.viewport), fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
 
-    if (kind === 'pen') {
+    if (FREEHAND.has(kind)) {
       const last = gesture.points[gesture.points.length - 1];
-      if (Math.hypot(point[0] - last[0], point[1] - last[1]) > 0.6) gesture.points.push(point);
-      preview(page, svg('polyline', { ...stroke, points: gesture.points.map((p) => toScreen(page.viewport, p).join(',')).join(' ') }));
+      if (Math.hypot(point[0] - last[0], point[1] - last[1]) > 0.6) {
+        gesture.points.push(point);
+        gesture.widths.push(strokeWidth(event, kind));
+      }
+      preview(
+        page,
+        inkNode(page.viewport, { type: 'ink', strokes: [gesture.points], widths: [gesture.widths], color: style.color, opacity: style.opacity, marker: kind === 'marker' }),
+      );
     } else if (kind === 'line' || kind === 'arrow') {
       preview(page, svg('line', { ...stroke, x1: a[0], y1: a[1], x2: b[0], y2: b[1] }));
     } else {
@@ -457,7 +475,7 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
     g.node?.remove();
     const { kind, page, start, startClient } = g;
     const index = page.index;
-    if (kind === 'eraser') {
+    if (ERASERS.has(kind)) {
       if (g.erased.size) store.remove(...g.erased);
       return;
     }
@@ -465,8 +483,17 @@ export function createTools(viewer, { onToolChange, onPenOnlyChange }) {
     const distance = Math.hypot(event.clientX - startClient[0], event.clientY - startClient[1]);
     const style = prefs.style(kind);
 
-    if (kind === 'pen') {
-      store.add({ type: 'ink', page: index, strokes: [g.points], width: style.width, color: style.color, opacity: style.opacity });
+    if (FREEHAND.has(kind)) {
+      store.add({
+        type: 'ink',
+        page: index,
+        strokes: [g.points],
+        widths: [g.widths],
+        width: style.width,
+        color: style.color,
+        opacity: style.opacity,
+        marker: kind === 'marker',
+      });
       return;
     }
     if (kind === 'text') {

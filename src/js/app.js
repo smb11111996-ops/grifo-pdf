@@ -8,7 +8,7 @@ import { exportImages, exportSummary, exportText, printDocument } from './export
 import { createPanels } from './panels.js';
 import { deletePages, extractToFile, insertBlankPage, insertFiles, rotatePages, splitEvery } from './pageops.js';
 import { INK_COLORS, prefs } from './prefs.js';
-import { colorControls } from './colors.js';
+import { colorControls, freehandControls } from './colors.js';
 import { STAMPS, createTools } from './tools.js';
 import { store } from './store.js';
 import { Viewer } from './viewer.js';
@@ -411,6 +411,29 @@ const markupButton = (name) => {
   return button;
 };
 
+// Rabiscar: a última caneta escolhida; cores e espessura valem para ela.
+let rabiscoTool = 'pen';
+const RABISCO_BUTTONS = { pen: ['Caneta', 'pen', 'P'], marker: ['Marcador', 'highlight'] };
+const rabiscoButton = (name) => {
+  const [label, iconName, hint] = RABISCO_BUTTONS[name];
+  const button = el(
+    'button',
+    {
+      class: 'tool',
+      title: hint ? `${label} (${hint})` : label,
+      onclick: guard(() => {
+        rabiscoTool = name;
+        setTool(name);
+        showTab('Rabiscar');
+      }),
+    },
+    icon(iconName),
+    label,
+  );
+  ribbonButtons.set(name, button);
+  return button;
+};
+
 const TABS = {
   Início: () => [
     action('Abrir', 'open', openFile, 'Ctrl+O'),
@@ -449,6 +472,21 @@ const TABS = {
     toolButton('note', 'Nota', 'note', 'N'),
     toolButton('text', 'Caixa de texto', 'text', 'T'),
     toolButton('cover', 'Ocultar trecho', 'cover'),
+  ],
+  Rabiscar: () => [
+    toolButton('select', 'Selecionar', 'select', 'V'),
+    toolButton('hand', 'Mão', 'hand', 'H'),
+    sep(),
+    rabiscoButton('pen'),
+    rabiscoButton('marker'),
+    toolButton('inkeraser', 'Borracha', 'eraser'),
+    sep(),
+    // Cores e espessura valem para a caneta ou o marcador escolhido (ou o último usado).
+    ...freehandControls({
+      tool: ['pen', 'marker'].includes(tools.tool) ? tools.tool : rabiscoTool,
+      setTool,
+      rerender: () => showTab('Rabiscar'),
+    }),
   ],
   Desenhar: () => [
     toolButton('pen', 'Caneta', 'pen', 'P'),

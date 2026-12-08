@@ -1,5 +1,5 @@
 // Desenho das anotações por cima da página (SVG, em pixels de tela).
-import { BOX_TYPES, TEXT_MARKUPS, annotBounds, quadPoints, wrapText } from './geometry.js';
+import { BOX_TYPES, TEXT_MARKUPS, annotBounds, inkOutline, quadPoints, wrapText } from './geometry.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -119,21 +119,38 @@ function stamp(viewport, a, s) {
   return group;
 }
 
+/**
+ * Traço à mão livre. Com espessura por ponto (caneta com pressão) é um contorno preenchido;
+ * sem ela, uma linha. O marcador usa multiplicação, como o grifo, para o texto continuar legível.
+ */
+export function inkNode(viewport, a) {
+  const s = unit(viewport);
+  const common = { opacity: a.opacity ?? 1 };
+  if (a.marker) common.style = 'mix-blend-mode: multiply';
+  if (a.widths) {
+    const d = a.strokes
+      .map((points, i) =>
+        inkOutline(points, a.widths[i] ?? []).map((ring) => `M ${ring.map((p) => toScreen(viewport, p).join(' ')).join(' L ')} Z`).join(' '),
+      )
+      .join(' ');
+    return svg('path', { fill: a.color, stroke: 'none', d, ...common });
+  }
+  const d = a.strokes
+    .map((points) => {
+      const screen = points.map((p) => toScreen(viewport, p));
+      if (screen.length === 1) screen.push(screen[0]);
+      return `M ${screen.join(' L ')}`;
+    })
+    .join(' ');
+  return svg('path', { stroke: a.color, 'stroke-width': (a.width || 2) * s, fill: 'none', d, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...common });
+}
+
 function draw(viewport, a, { revealed }) {
   const s = unit(viewport);
   if (TEXT_MARKUPS.includes(a.type)) return markup(viewport, a);
   const stroke = { stroke: a.color, 'stroke-width': (a.width || 2) * s, fill: 'none', opacity: a.opacity };
 
-  if (a.type === 'ink') {
-    const d = a.strokes
-      .map((points) => {
-        const screen = points.map((p) => toScreen(viewport, p));
-        if (screen.length === 1) screen.push(screen[0]);
-        return `M ${screen.join(' L ')}`;
-      })
-      .join(' ');
-    return svg('path', { ...stroke, d, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-  }
+  if (a.type === 'ink') return inkNode(viewport, a);
   if (a.type === 'line') {
     const from = toScreen(viewport, a.from);
     const to = toScreen(viewport, a.to);
@@ -207,7 +224,7 @@ export function drawPage(page, annots, { selected, revealed }) {
   for (const a of annots) {
     const isMarkup = TEXT_MARKUPS.includes(a.type);
     const node = draw(viewport, a, { revealed: revealed.has(a.id) });
-    (isMarkup ? markupLayer : overLayer).append(node);
+    (isMarkup || a.marker ? markupLayer : overLayer).append(node);
 
     if (a.type !== 'note' && a.type !== 'text' && (a.text || a.replies?.length)) {
       const r = screenRect(viewport, annotBounds(a));
